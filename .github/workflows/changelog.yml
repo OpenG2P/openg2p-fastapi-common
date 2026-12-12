@@ -1,29 +1,40 @@
-# Version history / changelog for this LIBRARY (consumed by git ref: no image, no chart).
-#
-# Calls the central openg2p/packaging pipeline in library mode: a rolling page per
-# tracked branch (last commits + summary since the last tag) and a durable page per
-# tag, published to the OpenG2P versions catalogue. Builds/publishes no artifact —
-# PyPI publishing stays in publish.yml, tagging in tag.yml.
+name: Version history
 
-name: changelog
+# LIBRARY mode, tags only. Services install openg2p-fastapi-common by git ref;
+# PyPI publishing stays in publish.yml.
+# Nothing is built here: the pipeline only publishes this repo's version history to
+# the OpenG2P versions catalogue (openg2p.github.io/versions, under Libraries), one
+# page per tag. Pushes to branches publish nothing.
+
 on:
   push:
-    branches: [develop]
     tags:
       - '[0-9]+.[0-9]+.[0-9]+'
-      - 'v[0-9]+.[0-9]+.[0-9]+'      # this repo tags vN.N.N
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      changelog_skip_ai:
+        description: 'Skip the AI summary — publish the changelog from commit messages only (use when AI is unavailable). Leave OFF for a normal run.'
+        type: boolean
+        default: false
+      changelog_regenerate:
+        description: 'Backfill the AI summary for a release that published without one: enter its release version e.g. 1.0.1. Leave EMPTY for a normal run.'
+        type: string
+        default: ''
 
 jobs:
-  changelog:
+  publish:
     uses: openg2p/openg2p-packaging/.github/workflows/build-publish.yml@v1
+    # The reusable workflow's images/chart jobs declare packages: write and GitHub
+    # validates that at startup even though both are skipped for a library.
     permissions:
       contents: read
-      packages: write   # the reusable workflow's images/chart jobs declare this; GitHub
-                        # validates it at startup even though both are skipped for a library
+      packages: write
     with:
       changelog_kind: library
-      changelog-repo: openg2p/openg2p-packaging
-      changelog-branch: gh-pages
+      changelog_skip_ai: ${{ inputs.changelog_skip_ai || false }}
+      changelog_regenerate: ${{ inputs.changelog_regenerate || '' }}
+      packaging-ref: v1
     secrets:
       OPENG2P_BOT_GITHUB_PAT: ${{ secrets.OPENG2P_BOT_GITHUB_PAT }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
